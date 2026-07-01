@@ -1,0 +1,21 @@
+{
+  "name": "codelens-ai-root",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev:client": "npm run dev -w client",
+    "dev:server": "npm run dev -w server",
+    "dev": "concurrently \"npm run dev:client\" \"npm run dev:server\"",
+    "build:client": "npm run build -w client",
+    "build:server": "npm run build -w server",
+    "build": "npm run build:client && npm run build:server"
+  },
+  "devDependencies": {
+    "@babel/code-frame": "^7.29.0",
+    "concurrently": "^8.2.2"
+  }
+}

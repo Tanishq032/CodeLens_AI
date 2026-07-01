@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#06B6D4"/>
+    </linearGradient>
+    <linearGradient id="lens" x1="20" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E0E7FF"/>
+      <stop offset="1" stop-color="#A5B4FC"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+  <!-- Code bracket < -->
+  <path d="M22 22L14 32L22 42" stroke="url(#lens)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Code bracket > -->
+  <path d="M42 22L50 32L42 42" stroke="url(#lens)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Lens / magnifier circle -->
+  <circle cx="32" cy="30" r="8" stroke="url(#lens)" stroke-width="2.5" fill="none"/>
+  <!-- Lens handle -->
+  <line x1="37.5" y1="36" x2="43" y2="42" stroke="url(#lens)" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- AI dot -->
+  <circle cx="32" cy="30" r="2.5" fill="url(#lens)"/>
+</svg>

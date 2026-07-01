@@ -1,0 +1,233 @@
+// ─── CodeLens AI — Prisma Schema ───────────────────────────────
+// Database: PostgreSQL 16
+// ORM: Prisma 6.x
+// ────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// ─── Enums ─────────────────────────────────────────────────────
+
+enum Role {
+  USER
+  ADMIN
+  OWNER
+}
+
+enum OrgRole {
+  OWNER
+  ADMIN
+  DEVELOPER
+  VIEWER
+}
+
+enum AnalysisScope {
+  FILE
+  SNIPPET
+  REPO
+  MODULE
+  PR
+}
+
+enum AnalysisStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum AnalysisDepth {
+  OVERVIEW
+  STANDARD
+  DEEP
+}
+
+enum RenderType {
+  DIAGRAM
+  TEXT
+  INTERACTIVE
+  MIXED
+}
+
+// ─── User ──────────────────────────────────────────────────────
+
+model User {
+  id             String           @id @default(cuid())
+  email          String           @unique
+  name           String?
+  avatarUrl      String?
+  githubId       String?          @unique
+  githubToken    String?          // Encrypted GitHub access token
+  passwordHash   String?          // For email/password fallback auth
+  role           Role             @default(USER)
+
+  analyses       Analysis[]
+  repositories   Repository[]
+  memberships    OrgMembership[]
+  refreshTokens  RefreshToken[]
+
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  @@index([email])
+  @@index([githubId])
+}
+
+// ─── Organization ──────────────────────────────────────────────
+
+model Organization {
+  id          String          @id @default(cuid())
+  name        String
+  slug        String          @unique
+  avatarUrl   String?
+
+  members     OrgMembership[]
+  repositories Repository[]
+
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model OrgMembership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           OrgRole      @default(DEVELOPER)
+
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  createdAt      DateTime     @default(now())
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+// ─── Repository ────────────────────────────────────────────────
+
+model Repository {
+  id              String       @id @default(cuid())
+  githubUrl       String       @unique
+  name            String
+  owner           String       // GitHub owner/org
+  fullName        String       // owner/name
+  defaultBranch   String       @default("main")
+  description     String?
+  languages       String?        // { "TypeScript": 65.2, "JavaScript": 20.1, ... }
+  sizeKb          Int          @default(0)
+  starCount       Int          @default(0)
+  forkCount       Int          @default(0)
+  isPrivate       Boolean      @default(false)
+  fileTree        String?        // Cached file tree structure
+  topics          String?        // Comma separated topics
+
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  analyses        Analysis[]
+
+  lastAnalyzedAt  DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([userId])
+  @@index([fullName])
+  @@index([lastAnalyzedAt])
+}
+
+// ─── Analysis ──────────────────────────────────────────────────
+
+model Analysis {
+  id              String            @id @default(cuid())
+  repositoryId    String?
+  repository      Repository?       @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  userId          String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  scope           AnalysisScope
+  targetPath      String?           // File or directory path within the repo
+  snippetContent  String?           // Raw code for snippet analysis
+  snippetLanguage String?           // Language hint for snippets
+
+  status          AnalysisStatus    @default(PENDING)
+  depth           AnalysisDepth     @default(STANDARD)
+  progress        Int               @default(0) // 0-100
+
+  results         ExplanationResult[]
+
+  error           String?
+  metadata        String?             // Additional analysis metadata
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  completedAt     DateTime?
+
+  @@index([repositoryId])
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+// ─── Explanation Result ────────────────────────────────────────
+
+model ExplanationResult {
+  id              String     @id @default(cuid())
+  analysisId      String
+  analysis        Analysis   @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  techniqueId     String     // Plugin identifier (e.g., "natural-language-summary")
+  techniqueName   String     // Display name (e.g., "Natural Language Summary")
+  content         String       // Technique-specific output (structure varies per plugin)
+  renderType      RenderType
+  confidence      Float?     // 0.0 - 1.0 confidence score
+
+  processingTimeMs Int?      // How long this technique took to process
+  tokenCount      Int?       // LLM tokens consumed (if applicable)
+
+  createdAt       DateTime   @default(now())
+
+  @@index([analysisId])
+  @@index([techniqueId])
+}
+
+// ─── Cached Analysis Results ───────────────────────────────────
+
+model CachedResult {
+  id              String   @id @default(cuid())
+  cacheKey        String   @unique  // Hash of (repoUrl + path + scope + depth + commitSha)
+  contentHash     String            // Hash of the analyzed content for invalidation
+  result          String              // Cached explanation results
+  techniqueId     String
+  hitCount        Int      @default(0)
+
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+
+  @@index([cacheKey])
+  @@index([expiresAt])
+}
+
+// ─── Refresh Tokens ────────────────────────────────────────────
+
+model RefreshToken {
+  id          String   @id @default(cuid())
+  token       String   @unique
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([token])
+  @@index([userId])
+}
